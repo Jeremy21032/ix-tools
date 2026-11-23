@@ -52,7 +52,7 @@ export const tools = [
     title: "Shopify: exportar órdenes",
     description:
       "Lista todas las órdenes de la tienda: estado de pago, fulfillment, entrega, canal y total.",
-    help: "Equivalente al listado de órdenes del admin. Recorre la tienda y exporta Order, Date, Customer, Fulfil by, Channel, Total, Payment status, Fulfillment status, Items, Delivery status, Delivery method y Tags. Dejá el filtro vacío para traer todas. Token con read_orders. Store + token van en el form porque trabajás con muchas tiendas.",
+    help: "Equivalente al listado de órdenes del admin. Recorre la tienda y exporta Order, Date, Customer, Fulfil by, Channel, Total, Payment status, Fulfillment status, Fulfillments (cantidad), Items, Delivery status, Delivery method y Tags. Dejá el filtro vacío para traer todas. Token con read_orders. Store + token van en el form porque trabajás con muchas tiendas.",
     category: "shopify",
     icon: "Download",
   },
