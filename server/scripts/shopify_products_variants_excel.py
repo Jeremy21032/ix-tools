@@ -174,8 +174,23 @@ HEADERS_ES = [
     "IXC shipping_heightEach",
     "IXC shipping_weightEach",
     "IXC shipping_volumeEach",
+    "Metafield inválido",
+    "Errores metafield",
     "Todos los metafields (JSON)",
 ]
+
+# Tipos Shopify cuyo value debe ser JSON parseable.
+JSON_METAFIELD_TYPES = {
+    "dimension",
+    "weight",
+    "volume",
+    "money",
+    "json",
+    "rating",
+    "color",
+    "link",
+    "rich_text_field",
+}
 
 
 def metafield_nodes_from_block(block: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -221,6 +236,59 @@ def all_metafields_json(nodes: list[dict[str, Any]]) -> str:
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")) if payload else ""
 
 
+def _looks_like_json(value: str) -> bool:
+    text = value.strip()
+    return text.startswith("{") or text.startswith("[")
+
+
+def _requires_json(metafield_type: str) -> bool:
+    t = (metafield_type or "").strip().lower()
+    if t in JSON_METAFIELD_TYPES:
+        return True
+    return t.startswith("list.") or t.startswith("json")
+
+
+def validate_metafield(node: dict[str, Any]) -> str | None:
+    """Devuelve un mensaje de error si el metafield está mal formado; si no, None."""
+    ns = str(node.get("namespace") or "")
+    key = str(node.get("key") or "")
+    mtype = str(node.get("type") or "")
+    raw = node.get("value")
+    if raw is None:
+        return None
+    value = str(raw)
+    if not value.strip():
+        return None
+
+    needs_json = _requires_json(mtype) or _looks_like_json(value)
+    if not needs_json:
+        return None
+
+    label = f"{ns}.{key}" if ns else key
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError as exc:
+        snippet = value if len(value) <= 120 else value[:117] + "..."
+        return f"{label}: JSON inválido ({exc.msg}) | valor={snippet}"
+
+    t = mtype.strip().lower()
+    if t in {"dimension", "weight", "volume"} and isinstance(parsed, dict):
+        amount = parsed.get("value")
+        unit = parsed.get("unit")
+        if not isinstance(amount, (int, float)) or isinstance(amount, bool):
+            return f"{label}: 'value' debe ser número | valor={value}"
+        if not isinstance(unit, str) or not unit.strip():
+            return f"{label}: falta 'unit' | valor={value}"
+    return None
+
+
+def metafield_error_columns(nodes: list[dict[str, Any]]) -> tuple[str, str]:
+    errors = [msg for node in nodes if (msg := validate_metafield(node))]
+    if not errors:
+        return "", ""
+    return "SI", " || ".join(errors)
+
+
 def gid_numeric(gid: str | None) -> str:
     if not gid or not isinstance(gid, str):
         return ""
@@ -243,6 +311,7 @@ def variant_to_row(product: dict[str, Any], vnode: dict[str, Any]) -> list[Any]:
 
     mnodes = metafield_nodes(vnode)
     ixm = ixc_shipping_map(mnodes)
+    invalid_flag, invalid_detail = metafield_error_columns(mnodes)
 
     return [
         gid_numeric(product.get("id")),
@@ -262,6 +331,8 @@ def variant_to_row(product: dict[str, Any], vnode: dict[str, Any]) -> list[Any]:
         vnode.get("compareAtPrice") or "",
         inv_str,
         *ixc_shipping_columns(ixm),
+        invalid_flag,
+        invalid_detail,
         all_metafields_json(mnodes),
     ]
 
@@ -422,6 +493,8 @@ def write_xlsx(path: Path, headers: list[str], rows: list[list[Any]]) -> None:
             "Falta openpyxl. Instale con: py -3 -m pip install openpyxl\n" + str(e)
         ) from e
 
+    from openpyxl.styles import PatternFill
+
     wb = Workbook()
     ws = wb.active
     ws.title = "Variantes"
@@ -432,6 +505,18 @@ def write_xlsx(path: Path, headers: list[str], rows: list[list[Any]]) -> None:
     ws.freeze_panes = "A2"
     last_row = max(1, len(rows) + 1)
     ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{last_row}"
+
+    try:
+        invalid_col = headers.index("Metafield inválido") + 1
+    except ValueError:
+        invalid_col = None
+    error_fill = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
+    if invalid_col is not None:
+        for row_idx in range(2, last_row + 1):
+            cell = ws.cell(row=row_idx, column=invalid_col)
+            if str(cell.value or "").strip().upper() == "SI":
+                for col_idx in range(1, len(headers) + 1):
+                    ws.cell(row=row_idx, column=col_idx).fill = error_fill
 
     widths = (
         14,
@@ -455,6 +540,8 @@ def write_xlsx(path: Path, headers: list[str], rows: list[list[Any]]) -> None:
         22,
         22,
         22,
+        14,
+        48,
         40,
     )
     for i in range(1, len(headers) + 1):

@@ -52,7 +52,7 @@ export const tools = [
     title: "Shopify: exportar órdenes",
     description:
       "Lista todas las órdenes de la tienda: estado de pago, fulfillment, entrega, canal y total.",
-    help: "Equivalente al listado de órdenes del admin. Recorre la tienda y exporta Order, Date, Customer, Fulfil by, Channel, Total, Payment status, Fulfillment status, Items, Delivery status, Delivery method y Tags. Dejá el filtro vacío para traer todas. Token con read_orders. Store + token van en el form porque trabajás con muchas tiendas.",
+    help: "Equivalente al listado de órdenes del admin. Recorre la tienda y exporta Order, Date, Customer, Fulfil by, Channel, Total, Payment status, Fulfillment status, Fulfillments (cantidad), Items, Delivery status, Delivery method y Tags. Dejá el filtro vacío para traer todas. Token con read_orders. Store + token van en el form porque trabajás con muchas tiendas.",
     category: "shopify",
     icon: "Download",
   },
@@ -88,7 +88,7 @@ export const tools = [
     title: "Shopify: catálogo Excel",
     description:
       "Export comercial: productos/variantes + todos los metafields de cada variante a Excel.",
-    help: "Genera un Excel del catálogo con columnas IXC de envío (largo, ancho, peso, etc.) y una columna JSON con todos los metafields de cada variante (cualquier namespace). Ideal para revisar o auditar qué tiene cargado cada variante en la tienda.",
+    help: "Genera un Excel del catálogo con columnas IXC de envío (largo, ancho, peso, etc.) y todos los metafields de cada variante. Marca en rojo las filas con metafields rotos (JSON inválido, tipico en shipping_heightEach / dimension) y deja el detalle en 'Errores metafield'. Ideal para auditar o demostrar data mala en la tienda.",
     category: "shopify",
     icon: "Grid",
   },

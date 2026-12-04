@@ -41,6 +41,7 @@ COLUMNS = [
     "Total",
     "Payment status",
     "Fulfillment status",
+    "Fulfillments",
     "Items",
     "Delivery status",
     "Delivery method",
@@ -301,9 +302,10 @@ def flatten_order(order: dict[str, Any], tz: ZoneInfo | None) -> dict[str, str]:
     ]
     delivery_method = shipping_title or unique_join(presented_names)
 
+    fulfillments = order.get("fulfillments") or []
     delivery_statuses = [
         label_status((item or {}).get("displayStatus"))
-        for item in (order.get("fulfillments") or [])
+        for item in fulfillments
     ]
     qty = order.get("currentSubtotalLineItemsQuantity")
     try:
@@ -326,6 +328,7 @@ def flatten_order(order: dict[str, Any], tz: ZoneInfo | None) -> dict[str, str]:
         "Total": format_total(order),
         "Payment status": label_status(order.get("displayFinancialStatus")),
         "Fulfillment status": label_status(order.get("displayFulfillmentStatus")),
+        "Fulfillments": str(len(fulfillments)),
         "Items": items,
         "Delivery status": unique_join(delivery_statuses),
         "Delivery method": delivery_method,
@@ -412,7 +415,7 @@ def write_xlsx(path: Path, rows: list[dict[str, str]]) -> None:
     ws.freeze_panes = "A2"
     last = max(1, len(rows) + 1)
     ws.auto_filter.ref = f"A1:{get_column_letter(len(COLUMNS))}{last}"
-    widths = (14, 24, 32, 24, 18, 16, 18, 20, 12, 22, 22, 24)
+    widths = (14, 24, 32, 24, 18, 16, 18, 20, 14, 12, 22, 22, 24)
     for index, width in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(index)].width = width
     path.parent.mkdir(parents=True, exist_ok=True)
