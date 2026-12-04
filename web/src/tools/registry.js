@@ -88,7 +88,7 @@ export const tools = [
     title: "Shopify: catálogo Excel",
     description:
       "Export comercial: productos/variantes + todos los metafields de cada variante a Excel.",
-    help: "Genera un Excel del catálogo con columnas IXC de envío (largo, ancho, peso, etc.) y todos los metafields de cada variante. Marca en rojo las filas con metafields rotos (JSON inválido, tipico en shipping_heightEach / dimension) y deja el detalle en 'Errores metafield'. Ideal para auditar o demostrar data mala en la tienda.",
+    help: "Genera un Excel del catálogo con columnas IXC de envío y todos los metafields de cada variante. Valida uno por uno: los shipping_* deben ser {\"value\":número,\"unit\":\"cm|kg\"}. Si hay comillas tipográficas, JSON roto o value en string, marca la fila en rojo y detalla cada metafield malo en 'Errores metafield'.",
     category: "shopify",
     icon: "Grid",
   },

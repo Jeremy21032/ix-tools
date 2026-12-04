@@ -192,6 +192,24 @@ JSON_METAFIELD_TYPES = {
     "rich_text_field",
 }
 
+# Metafields IXC de envío: siempre {"value": <número>, "unit": "<unidad>"}.
+SHIPPING_STRUCTURE_KEYS = {
+    "shipping_lengtheach",
+    "shipping_widtheach",
+    "shipping_heighteach",
+    "shipping_weighteach",
+    "shipping_volumeeach",
+}
+
+SMART_QUOTES = {
+    "\u201c": '"',  # “
+    "\u201d": '"',  # ”
+    "\u2018": "'",  # ‘
+    "\u2019": "'",  # ’
+    "\u00ab": '"',  # «
+    "\u00bb": '"',  # »
+}
+
 
 def metafield_nodes_from_block(block: dict[str, Any] | None) -> list[dict[str, Any]]:
     nodes: list[dict[str, Any]] = []
@@ -209,14 +227,14 @@ def metafield_nodes(vnode: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def ixc_shipping_map(nodes: list[dict[str, Any]]) -> dict[str, str]:
-    out: dict[str, str] = {}
+    by_lower: dict[str, str] = {}
     for node in nodes:
         if str(node.get("namespace") or "") != "IXC":
             continue
         k = node.get("key")
         if k:
-            out[str(k)] = node.get("value") if node.get("value") is not None else ""
-    return out
+            by_lower[str(k).lower()] = node.get("value") if node.get("value") is not None else ""
+    return {key: by_lower.get(key.lower(), "") for key in IXC_SHIPPING_KEYS}
 
 
 def ixc_shipping_columns(m: dict[str, str]) -> list[Any]:
@@ -248,8 +266,47 @@ def _requires_json(metafield_type: str) -> bool:
     return t.startswith("list.") or t.startswith("json")
 
 
+def _is_shipping_structure_key(key: str) -> bool:
+    return str(key or "").strip().lower() in SHIPPING_STRUCTURE_KEYS
+
+
+def _snippet(value: str, limit: int = 120) -> str:
+    return value if len(value) <= limit else value[: limit - 3] + "..."
+
+
+def _normalize_smart_quotes(value: str) -> tuple[str, bool]:
+    changed = False
+    out = []
+    for ch in value:
+        if ch in SMART_QUOTES:
+            out.append(SMART_QUOTES[ch])
+            changed = True
+        else:
+            out.append(ch)
+    return "".join(out), changed
+
+
+def _validate_value_unit_object(label: str, parsed: Any, raw_value: str) -> str | None:
+    """Estructura esperada: {"value": <número>, "unit": "<string>"}."""
+    if not isinstance(parsed, dict):
+        return f"{label}: debe ser objeto JSON {{\"value\":número,\"unit\":\"...\"}} | valor={_snippet(raw_value)}"
+    missing = [k for k in ("value", "unit") if k not in parsed]
+    if missing:
+        return f"{label}: faltan campos {', '.join(missing)} | valor={_snippet(raw_value)}"
+    amount = parsed.get("value")
+    unit = parsed.get("unit")
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+        return (
+            f"{label}: 'value' debe ser número (no string) | "
+            f"recibido={amount!r} | valor={_snippet(raw_value)}"
+        )
+    if not isinstance(unit, str) or not unit.strip():
+        return f"{label}: 'unit' debe ser texto no vacío | valor={_snippet(raw_value)}"
+    return None
+
+
 def validate_metafield(node: dict[str, Any]) -> str | None:
-    """Devuelve un mensaje de error si el metafield está mal formado; si no, None."""
+    """Valida cada metafield: JSON parseable y estructura correcta cuando aplica."""
     ns = str(node.get("namespace") or "")
     key = str(node.get("key") or "")
     mtype = str(node.get("type") or "")
@@ -260,30 +317,43 @@ def validate_metafield(node: dict[str, Any]) -> str | None:
     if not value.strip():
         return None
 
-    needs_json = _requires_json(mtype) or _looks_like_json(value)
+    label = f"{ns}.{key}" if ns else key
+    shipping_key = _is_shipping_structure_key(key)
+    needs_json = shipping_key or _requires_json(mtype) or _looks_like_json(value)
     if not needs_json:
         return None
 
-    label = f"{ns}.{key}" if ns else key
+    normalized, had_smart_quotes = _normalize_smart_quotes(value)
+    if had_smart_quotes:
+        return (
+            f"{label}: comillas tipográficas inválidas (usar \" ASCII) | "
+            f"valor={_snippet(value)}"
+        )
+
     try:
-        parsed = json.loads(value)
+        parsed = json.loads(normalized)
     except json.JSONDecodeError as exc:
-        snippet = value if len(value) <= 120 else value[:117] + "..."
-        return f"{label}: JSON inválido ({exc.msg}) | valor={snippet}"
+        return f"{label}: JSON inválido ({exc.msg}) | valor={_snippet(value)}"
 
     t = mtype.strip().lower()
-    if t in {"dimension", "weight", "volume"} and isinstance(parsed, dict):
-        amount = parsed.get("value")
-        unit = parsed.get("unit")
-        if not isinstance(amount, (int, float)) or isinstance(amount, bool):
-            return f"{label}: 'value' debe ser número | valor={value}"
-        if not isinstance(unit, str) or not unit.strip():
-            return f"{label}: falta 'unit' | valor={value}"
+    needs_value_unit = shipping_key or t in {"dimension", "weight", "volume"}
+    if needs_value_unit:
+        return _validate_value_unit_object(label, parsed, value)
+
+    # Tipo json genérico con forma de medida: también exigir value/unit numéricos.
+    if t == "json" and isinstance(parsed, dict) and ("value" in parsed or "unit" in parsed):
+        return _validate_value_unit_object(label, parsed, value)
+
     return None
 
 
 def metafield_error_columns(nodes: list[dict[str, Any]]) -> tuple[str, str]:
-    errors = [msg for node in nodes if (msg := validate_metafield(node))]
+    """Revisa TODOS los metafields de la variante y junta un error por cada uno malo."""
+    errors = []
+    for node in nodes:
+        msg = validate_metafield(node)
+        if msg:
+            errors.append(msg)
     if not errors:
         return "", ""
     return "SI", " || ".join(errors)
