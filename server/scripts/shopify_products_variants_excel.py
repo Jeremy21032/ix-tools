@@ -286,8 +286,26 @@ def _normalize_smart_quotes(value: str) -> tuple[str, bool]:
     return "".join(out), changed
 
 
+def _is_numeric_amount(amount: Any) -> bool:
+    """Acepta número JSON o string con número válido (ej. \"4.62\")."""
+    if isinstance(amount, bool):
+        return False
+    if isinstance(amount, (int, float)):
+        return True
+    if isinstance(amount, str):
+        text = amount.strip().replace(",", ".")
+        if not text:
+            return False
+        try:
+            float(text)
+            return True
+        except ValueError:
+            return False
+    return False
+
+
 def _validate_value_unit_object(label: str, parsed: Any, raw_value: str) -> str | None:
-    """Estructura esperada: {"value": <número>, "unit": "<string>"}."""
+    """Estructura esperada: {"value": número|string numérico, "unit": "<string>"}."""
     if not isinstance(parsed, dict):
         return f"{label}: debe ser objeto JSON {{\"value\":número,\"unit\":\"...\"}} | valor={_snippet(raw_value)}"
     missing = [k for k in ("value", "unit") if k not in parsed]
@@ -295,9 +313,9 @@ def _validate_value_unit_object(label: str, parsed: Any, raw_value: str) -> str 
         return f"{label}: faltan campos {', '.join(missing)} | valor={_snippet(raw_value)}"
     amount = parsed.get("value")
     unit = parsed.get("unit")
-    if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+    if not _is_numeric_amount(amount):
         return (
-            f"{label}: 'value' debe ser número (no string) | "
+            f"{label}: 'value' debe ser numérico | "
             f"recibido={amount!r} | valor={_snippet(raw_value)}"
         )
     if not isinstance(unit, str) or not unit.strip():
