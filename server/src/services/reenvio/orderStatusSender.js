@@ -61,6 +61,30 @@ const EVENT_TYPE_MAP = {
     subStatus: "Pago completado",
     entityStatus: "PAYMENT_COMPLETED",
   },
+  NETSUITE_CONFIRMED: {
+    statusCode: "NETSUITE_CONFIRMED",
+    statusDescription: "ORDEN EN PROCESO",
+    subStatus: "Confirmado en NetSuite",
+    entityStatus: "NETSUITE_CONFIRMED",
+  },
+  NETSUITE_PROCESS: {
+    statusCode: "NETSUITE_PROCESS",
+    statusDescription: "ORDEN EN PROCESO",
+    subStatus: "Procesando en NetSuite",
+    entityStatus: "NETSUITE_PROCESS",
+  },
+  DRIVER_CONFIRMED: {
+    statusCode: "DRIVER_CONFIRMED",
+    statusDescription: "ORDEN EN PROCESO",
+    subStatus: "Conductor confirmado",
+    entityStatus: "DRIVER_CONFIRMED",
+  },
+  CHANNEL_CONFIRMED: {
+    statusCode: "CHANNEL_CONFIRMED",
+    statusDescription: "ORDEN EN PROCESO",
+    subStatus: "Canal confirmado",
+    entityStatus: "CHANNEL_CONFIRMED",
+  },
   PROVIDER_ORDER_RELEASED: {
     statusCode: "PROVIDER_ORDER_RELEASED",
     statusDescription: "ORDEN EN PROCESO",
