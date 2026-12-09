@@ -55,6 +55,12 @@ const EVENT_TYPE_MAP = {
     subStatus: "Lista para retiro",
     entityStatus: "PICKUP_READY",
   },
+  PAYMENT_COMPLETED: {
+    statusCode: "PAYMENT_COMPLETED",
+    statusDescription: "ORDEN EN PROCESO",
+    subStatus: "Pago completado",
+    entityStatus: "PAYMENT_COMPLETED",
+  },
   PROVIDER_ORDER_RELEASED: {
     statusCode: "PROVIDER_ORDER_RELEASED",
     statusDescription: "ORDEN EN PROCESO",

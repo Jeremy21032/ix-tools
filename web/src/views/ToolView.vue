@@ -73,6 +73,7 @@ const FORM_CONFIG = {
           { label: "PICK", value: "PICK" },
           { label: "READY_TO_DELIVER", value: "READY_TO_DELIVER" },
           { label: "PICKUP_READY", value: "PICKUP_READY" },
+          { label: "PAYMENT_COMPLETED", value: "PAYMENT_COMPLETED" },
           { label: "PROVIDER_ORDER_RELEASED", value: "PROVIDER_ORDER_RELEASED" },
           { label: "ORDER_CANCELED_SUCCESS", value: "ORDER_CANCELED_SUCCESS" },
           { label: "ORDER_CANCELED_ERROR", value: "ORDER_CANCELED_ERROR" },

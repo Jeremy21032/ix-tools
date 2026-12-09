@@ -51,6 +51,7 @@ METAFIELDS_FRAGMENT = """
                     namespace
                     key
                     value
+                    jsonValue
                     type
                   }
                 }
@@ -71,6 +72,7 @@ query VariantMetafieldsPage($id: ID!, $cursor: String!) {
           namespace
           key
           value
+          jsonValue
           type
         }
       }
@@ -242,15 +244,17 @@ def ixc_shipping_columns(m: dict[str, str]) -> list[Any]:
 
 
 def all_metafields_json(nodes: list[dict[str, Any]]) -> str:
-    payload = [
-        {
+    payload = []
+    for n in nodes:
+        item = {
             "namespace": n.get("namespace") or "",
             "key": n.get("key"),
             "type": n.get("type") or "",
             "value": n.get("value") if n.get("value") is not None else "",
         }
-        for n in nodes
-    ]
+        if "jsonValue" in n:
+            item["jsonValue"] = n.get("jsonValue")
+        payload.append(item)
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")) if payload else ""
 
 
@@ -270,8 +274,17 @@ def _is_shipping_structure_key(key: str) -> bool:
     return str(key or "").strip().lower() in SHIPPING_STRUCTURE_KEYS
 
 
-def _snippet(value: str, limit: int = 120) -> str:
-    return value if len(value) <= limit else value[: limit - 3] + "..."
+def _snippet(value: str, limit: int = 160) -> str:
+    """Muestra el valor crudo; las comillas tipográficas salen como \\u201c / \\u201d."""
+    visible = (
+        value.replace("\u201c", "\\u201c")
+        .replace("\u201d", "\\u201d")
+        .replace("\u2018", "\\u2018")
+        .replace("\u2019", "\\u2019")
+        .replace("\u00ab", "\\u00ab")
+        .replace("\u00bb", "\\u00bb")
+    )
+    return visible if len(visible) <= limit else visible[: limit - 3] + "..."
 
 
 def _normalize_smart_quotes(value: str) -> tuple[str, bool]:
@@ -323,8 +336,38 @@ def _validate_value_unit_object(label: str, parsed: Any, raw_value: str) -> str 
     return None
 
 
+def _parse_metafield_json(node: dict[str, Any], value: str) -> tuple[Any | None, str | None]:
+    """
+    Usa jsonValue de Shopify si existe (lo que el admin pudo parsear).
+    Si no, intenta parsear el value crudo y, si falla, el value con comillas ASCII.
+    """
+    if "jsonValue" in node and node.get("jsonValue") is not None:
+        return node.get("jsonValue"), None
+
+    try:
+        return json.loads(value), None
+    except json.JSONDecodeError:
+        pass
+
+    normalized, had_smart = _normalize_smart_quotes(value)
+    if had_smart:
+        try:
+            return json.loads(normalized), None
+        except json.JSONDecodeError as exc:
+            return None, (
+                f"JSON inválido / comillas tipográficas "
+                f"(\\u201c \\u201d) ({exc.msg}) | valor={_snippet(value)}"
+            )
+
+    try:
+        json.loads(value)
+    except json.JSONDecodeError as exc:
+        return None, f"JSON inválido ({exc.msg}) | valor={_snippet(value)}"
+    return None, f"JSON inválido | valor={_snippet(value)}"
+
+
 def validate_metafield(node: dict[str, Any]) -> str | None:
-    """Valida cada metafield: JSON parseable y estructura correcta cuando aplica."""
+    """Valida cada metafield contra la estructura esperada; el Excel sigue mostrando value crudo."""
     ns = str(node.get("namespace") or "")
     key = str(node.get("key") or "")
     mtype = str(node.get("type") or "")
@@ -341,24 +384,24 @@ def validate_metafield(node: dict[str, Any]) -> str | None:
     if not needs_json:
         return None
 
-    normalized, had_smart_quotes = _normalize_smart_quotes(value)
-    if had_smart_quotes:
+    # Shopify no pudo parsear un metafield JSON → el value crudo está mal (comillas raras, etc.).
+    if _requires_json(mtype) and "jsonValue" in node and node.get("jsonValue") is None:
         return (
-            f"{label}: comillas tipográficas inválidas (usar \" ASCII) | "
-            f"valor={_snippet(value)}"
+            f"{label}: Shopify no pudo parsear el JSON (jsonValue=null; "
+            f"suele ser por comillas tipográficas o JSON roto) | valor={_snippet(value)}"
         )
 
-    try:
-        parsed = json.loads(normalized)
-    except json.JSONDecodeError as exc:
-        return f"{label}: JSON inválido ({exc.msg}) | valor={_snippet(value)}"
+    parsed, parse_error = _parse_metafield_json(node, value)
+    if parse_error:
+        return f"{label}: {parse_error}"
+    if parsed is None:
+        return f"{label}: JSON inválido | valor={_snippet(value)}"
 
     t = mtype.strip().lower()
     needs_value_unit = shipping_key or t in {"dimension", "weight", "volume"}
     if needs_value_unit:
         return _validate_value_unit_object(label, parsed, value)
 
-    # Tipo json genérico con forma de medida: también exigir value/unit numéricos.
     if t == "json" and isinstance(parsed, dict) and ("value" in parsed or "unit" in parsed):
         return _validate_value_unit_object(label, parsed, value)
 
@@ -593,6 +636,25 @@ def write_xlsx(path: Path, headers: list[str], rows: list[list[Any]]) -> None:
     ws.freeze_panes = "A2"
     last_row = max(1, len(rows) + 1)
     ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{last_row}"
+
+    # Forzar texto en columnas de metafields para que Excel no “corrija” comillas.
+    text_headers = {
+        "IXC shipping_LengthEach",
+        "IXC shipping_widthEach",
+        "IXC shipping_heightEach",
+        "IXC shipping_weightEach",
+        "IXC shipping_volumeEach",
+        "Errores metafield",
+        "Todos los metafields (JSON)",
+    }
+    text_cols = [headers.index(h) + 1 for h in text_headers if h in headers]
+    for row_idx in range(2, last_row + 1):
+        for col_idx in text_cols:
+            cell = ws.cell(row=row_idx, column=col_idx)
+            if cell.value is None:
+                continue
+            cell.number_format = "@"
+            cell.value = str(cell.value)
 
     try:
         invalid_col = headers.index("Metafield inválido") + 1
