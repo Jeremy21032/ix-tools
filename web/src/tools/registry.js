@@ -16,7 +16,7 @@ export const tools = [
     title: "Reenvio de estados",
     description:
       "Reenvía eventos de fulfillment (PACK, PICK, etc.) cuando una orden quedó trabada o no notificó a IXC.",
-    help: "Usalo cuando una orden no avanzó de estado en el ecosistema IXC (por timeout, 429 o fallo de integración). Publica orderStatusRequested/Changed a APIM en PROD o UAT: PACK, PICK, READY_TO_DELIVER, PICKUP_READY, PAYMENT_COMPLETED, NETSUITE_CONFIRMED, NETSUITE_PROCESS, DRIVER_CONFIRMED, CHANNEL_CONFIRMED, PROVIDER_ORDER_RELEASED, ORDER_CANCELED_SUCCESS u ORDER_CANCELED_ERROR. Pegá order IDs o event data, uno por línea: JSON o JSON,PAIS. El país de cada línea va en el evento; si no lo ponés, se usa el país por defecto.",
+    help: "Usalo cuando una orden no avanzó de estado en el ecosistema IXC (por timeout, 429 o fallo de integración). Publica orderStatusRequested/Changed a APIM en PROD o UAT. Elegí status y capability (AUTO/FORD/CORD): PAYMENT_COMPLETED y cancelaciones van por CORD en AUTO; el resto por FORD. Pegá order IDs o event data, uno por línea: JSON o JSON,PAIS.",
     category: "orders",
     icon: "Send",
   },

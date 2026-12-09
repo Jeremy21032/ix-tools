@@ -95,6 +95,7 @@ router.post("/order-status-resender", async (req, res) => {
       environment = "PROD",
       message = "",
       eventData = "",
+      capability = "",
     } = req.body || {};
     const result = await runResend({
       orders,
@@ -106,6 +107,7 @@ router.post("/order-status-resender", async (req, res) => {
       environment,
       message,
       eventData,
+      capability,
     });
 
     const detailRows = (result.errorDetails || []).map((e) => ({
@@ -146,6 +148,7 @@ router.get("/order-status-resender/meta", (_req, res) => {
   res.json({
     statuses: Object.keys(EVENT_TYPE_MAP),
     eventModes: ["requested", "changed"],
+    capabilities: ["AUTO", "FORD", "CORD"],
     environments: [
       { value: "PROD", label: "PROD", url: prod.url, hasKey: Boolean(prod.apimKey) },
       { value: "UAT", label: "UAT", url: uat.url, hasKey: Boolean(uat.apimKey) },

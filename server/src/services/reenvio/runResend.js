@@ -139,6 +139,7 @@ async function runResend(opts) {
     environment = "PROD",
     message = "",
     eventData = "",
+    capability = "",
     onLog = () => {},
   } = opts;
 
@@ -217,6 +218,21 @@ async function runResend(opts) {
   const validEventType = status.toUpperCase();
   const validEventMode = eventMode.toLowerCase();
   const validEnvironment = String(environment || "PROD").toUpperCase() === "UAT" ? "UAT" : "PROD";
+  const capabilityRaw = String(capability || "").trim().toUpperCase();
+  const validCapability =
+    !capabilityRaw || capabilityRaw === "AUTO"
+      ? ""
+      : capabilityRaw === "FORD" || capabilityRaw === "CORD"
+        ? capabilityRaw
+        : null;
+  if (validCapability === null) {
+    return {
+      ok: false,
+      summary: { success: 0, errors: 0 },
+      logs: [`Capability inválida: ${capability}`],
+      error: "capability must be AUTO|FORD|CORD",
+    };
+  }
   if (validEventMode !== "requested" && validEventMode !== "changed") {
     return {
       ok: false,
@@ -229,6 +245,11 @@ async function runResend(opts) {
   log(`Ambiente: ${validEnvironment}`);
   log(`País por defecto: ${validDefaultCountry}`);
   log(`Modo: ${validEventMode}`);
+  log(
+    validCapability
+      ? `Capability: ${validCapability}`
+      : "Capability: según status (PAYMENT_COMPLETED/CORD, cancelaciones/CORD, resto/FORD)"
+  );
   if (eventDataList.length) {
     const types = [...new Set(sendOrders.map((order) => order.eventType))].join(", ");
     log(`Event data: ${eventDataList.length}. El campo data sale con ese JSON. Status: ${types}`);
@@ -264,7 +285,12 @@ async function runResend(opts) {
             debug,
             null,
             validEventMode,
-            { environment: validEnvironment, message, eventData: order.eventData || null }
+            {
+              environment: validEnvironment,
+              message,
+              eventData: order.eventData || null,
+              capability: validCapability,
+            }
           )
         )
     );

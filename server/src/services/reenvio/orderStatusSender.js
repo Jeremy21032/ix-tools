@@ -60,6 +60,7 @@ const EVENT_TYPE_MAP = {
     statusDescription: "ORDEN EN PROCESO",
     subStatus: "Pago completado",
     entityStatus: "PAYMENT_COMPLETED",
+    capability: "CORD",
   },
   NETSUITE_CONFIRMED: {
     statusCode: "NETSUITE_CONFIRMED",
@@ -269,6 +270,20 @@ async function sendOrderStatus(
     ? finalOrderCreationDate
     : now;
 
+  const capabilityOverride =
+    options.capability != null && String(options.capability).trim() !== ""
+      ? String(options.capability).trim().toUpperCase()
+      : "";
+  const capability = capabilityOverride || eventConfig.capability || "FORD";
+  if (capability !== "FORD" && capability !== "CORD") {
+    return {
+      ok: false,
+      orderId,
+      message: `Capability inválida: ${capability}. Debe ser FORD o CORD`,
+      logs,
+    };
+  }
+
   const statusInformation = {
     statusCode: eventConfig.statusCode,
     statusDescription: eventConfig.statusDescription,
@@ -314,7 +329,7 @@ async function sendOrderStatus(
         commerce: "IXC",
         mimeType: "application/json",
         sourceSystem: eventConfig.sourceSystem,
-        capability: eventConfig.capability || "FORD",
+        capability,
         domain: "OMNI",
         channel: eventConfig.payloadChannel || "WL180",
         country: envelopeCountry,
@@ -336,7 +351,7 @@ async function sendOrderStatus(
         entityId: orderId,
         mimeType: "application/json",
         timestamp,
-        capability: eventConfig.capability || "FORD",
+        capability,
         customerId: payloadCustomerId,
         eventType: finalEventType,
         entityType: finalEntityType,

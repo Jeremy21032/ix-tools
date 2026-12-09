@@ -96,6 +96,17 @@ const FORM_CONFIG = {
         },
       },
       {
+        key: "capability",
+        type: "select",
+        label: "Capability",
+        default: "AUTO",
+        options: [
+          { label: "AUTO (según status)", value: "AUTO" },
+          { label: "FORD", value: "FORD" },
+          { label: "CORD", value: "CORD" },
+        ],
+      },
+      {
         key: "eventMode",
         type: "select",
         label: "Modo",
