@@ -49,7 +49,13 @@ const EVENT_TYPE_MAP = {
     subStatus: "Lista para despacho Operador logistico",
     entityStatus: "READY_TO_DELIVER",
   },
-  PICKUP_READY: {
+  PICKED_LOCATION: {
+    statusCode: "PICKED_LOCATION",
+    statusDescription: "ORDEN EN TRANSITO",
+    subStatus: "RETIRO DESDE UBICACIÓN",
+    entityStatus: "PICKED_LOCATION",
+  },
+    PICKUP_READY: {
     statusCode: "PICKUP_READY",
     statusDescription: "ORDEN EN PROCESO",
     subStatus: "Lista para retiro",
